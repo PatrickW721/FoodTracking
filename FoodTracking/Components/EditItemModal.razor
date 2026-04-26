@@ -1,6 +1,6 @@
-@using System.Text.Json
 @inject IStorageService Storage
 @inject ToastService Toast
+@inject ProfileStateService State
 
 @if (_open && _item is not null)
 {
@@ -27,17 +27,21 @@
                 }
             </div>
 
-            <label class="lbl">Nutrients (JSON)</label>
-            <textarea class="nutri-textarea" @bind="_nutrientsJson" @bind:event="oninput"
-                      spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
-            @if (!string.IsNullOrEmpty(_nutrientsError))
-            {
-                <p class="error">@_nutrientsError</p>
-            }
-            else
-            {
-                <p class="hint-line">Each entry: <code>"key": &#123; "value": 0, "unit": "g" &#125;</code>. Add or remove nutrients freely.</p>
-            }
+            <label class="lbl">Nutrients</label>
+            <p class="hint-line">Leave a value blank to remove that nutrient.</p>
+            <div class="nutri-list">
+                @foreach (var key in _orderedKeys)
+                {
+                    <div class="nutri-row">
+                        <span class="nutri-name">@NutrientUnitRegistry.DisplayFor(key)</span>
+                        <input class="nutri-val" type="number" step="any"
+                               value="@FormatValue(_nutrientValues.GetValueOrDefault(key))"
+                               @onchange="@(e => SetValue(key, e.Value?.ToString()))"
+                               placeholder="—" />
+                        <span class="nutri-unit">@UnitFor(key)</span>
+                    </div>
+                }
+            </div>
 
             <div class="actions">
                 <button class="ghost danger" @onclick="DeleteAsync">🗑 Delete</button>
@@ -52,8 +56,6 @@
     [Parameter] public EventCallback OnSaved { get; set; }
 
     private static readonly string[] Meals = new[] { "breakfast", "lunch", "dinner", "snack" };
-    private static readonly JsonSerializerOptions PrettyOptions = new() { WriteIndented = true };
-    private static readonly JsonSerializerOptions ParseOptions = new() { PropertyNameCaseInsensitive = true };
 
     private bool _open;
     private string _profileId = "";
@@ -63,8 +65,9 @@
     private string _name = "";
     private string _amount = "";
     private string? _meal;
-    private string _nutrientsJson = "";
-    private string? _nutrientsError;
+    private Dictionary<string, double?> _nutrientValues = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string> _unitOverrides = new(StringComparer.OrdinalIgnoreCase);
+    private List<string> _orderedKeys = new();
 
     public void Open(string profileId, DateOnly date, int index, FoodItem item)
     {
@@ -75,8 +78,26 @@
         _name = item.Name;
         _amount = item.Amount;
         _meal = string.IsNullOrEmpty(item.Meal) ? null : item.Meal;
-        _nutrientsJson = SerializeNutrients(item.Nutrients);
-        _nutrientsError = null;
+
+        _nutrientValues = new Dictionary<string, double?>(StringComparer.OrdinalIgnoreCase);
+        _unitOverrides = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        // Order: tracked-list keys first, then any item-only nutrients at the end.
+        var tracked = State.Active?.TrackedNutrients ?? new List<string>();
+        var keys = new List<string>(tracked);
+        foreach (var k in item.Nutrients.Keys)
+            if (!keys.Contains(k, StringComparer.OrdinalIgnoreCase))
+                keys.Add(k);
+
+        foreach (var k in keys)
+        {
+            _nutrientValues[k] = item.Nutrients.TryGetValue(k, out var v) ? v.Value : null;
+            // Preserve the unit the item was stored with — registry default is just a fallback.
+            if (item.Nutrients.TryGetValue(k, out var existing) && !string.IsNullOrEmpty(existing.Unit))
+                _unitOverrides[k] = existing.Unit;
+        }
+
+        _orderedKeys = keys;
         _open = true;
         StateHasChanged();
     }
@@ -85,29 +106,30 @@
     {
         _open = false;
         _item = null;
-        _nutrientsError = null;
         StateHasChanged();
     }
 
     private async Task SaveAsync()
     {
         if (_item is null) return;
-
-        if (!TryParseNutrients(_nutrientsJson, out var newNutrients, out var error))
-        {
-            _nutrientsError = error;
-            StateHasChanged();
-            return;
-        }
-
         var entry = await Storage.GetEntryAsync(_profileId, _date);
         if (entry is null || _index < 0 || _index >= entry.Items.Count) { Close(); return; }
+
+        var newNutrients = new Dictionary<string, NutrientValue>(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in _orderedKeys)
+        {
+            if (!_nutrientValues.TryGetValue(key, out var val) || !val.HasValue) continue;
+            var unit = UnitFor(key);
+            if (string.IsNullOrEmpty(unit)) continue;
+            newNutrients[key] = new NutrientValue(val.Value, unit);
+        }
+
         var updated = _item with
         {
             Name = _name.Trim(),
             Amount = _amount.Trim(),
             Meal = _meal,
-            Nutrients = newNutrients!
+            Nutrients = newNutrients
         };
         var newItems = entry.Items.ToList();
         newItems[_index] = updated;
@@ -131,48 +153,24 @@
         _ = Toast.Show($"✓ Removed \"{deletedName}\"");
     }
 
-    private static string SerializeNutrients(Dictionary<string, NutrientValue> nutrients)
+    private string UnitFor(string key)
     {
-        var ordered = nutrients
-            .OrderBy(kv => kv.Key)
-            .ToDictionary(kv => kv.Key, kv => new { value = kv.Value.Value, unit = kv.Value.Unit });
-        return JsonSerializer.Serialize(ordered, PrettyOptions);
+        if (_unitOverrides.TryGetValue(key, out var stored) && !string.IsNullOrEmpty(stored)) return stored;
+        return NutrientUnitRegistry.Lookup(key)?.DefaultUnit ?? "";
     }
 
-    private static bool TryParseNutrients(
-        string raw,
-        out Dictionary<string, NutrientValue>? nutrients,
-        out string? error)
+    private static string FormatValue(double? value) =>
+        value.HasValue ? value.Value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) : "";
+
+    private void SetValue(string key, string? raw)
     {
-        nutrients = null;
-        error = null;
         if (string.IsNullOrWhiteSpace(raw))
         {
-            nutrients = new Dictionary<string, NutrientValue>();
-            return true;
+            _nutrientValues[key] = null;
+            return;
         }
-        try
-        {
-            var parsed = JsonSerializer.Deserialize<Dictionary<string, NutrientValueJson>>(raw, ParseOptions);
-            if (parsed is null) { error = "Could not parse nutrients."; return false; }
-            var result = new Dictionary<string, NutrientValue>();
-            foreach (var (key, val) in parsed)
-            {
-                if (val is null || string.IsNullOrEmpty(val.Unit))
-                {
-                    error = $"Nutrient '{key}' must have both 'value' and 'unit'.";
-                    return false;
-                }
-                result[key] = new NutrientValue(val.Value, val.Unit);
-            }
-            nutrients = result;
-            return true;
-        }
-        catch (JsonException ex)
-        {
-            error = "Invalid JSON: " + ex.Message;
-            return false;
-        }
+        if (double.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+            _nutrientValues[key] = parsed;
     }
 
     private static string MealLabel(string m) => m switch
