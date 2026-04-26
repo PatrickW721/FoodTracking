@@ -1,0 +1,157 @@
+@inject JsonImportService Import
+@inject ProfileResolver Resolver
+@inject ProfileStateService State
+@inject IStorageService Storage
+
+@if (_open)
+{
+    <div class="backdrop" @onclick="Close">
+        <div class="modal" @onclick:stopPropagation="true">
+            <div class="head">
+                <h3>Paste JSON</h3>
+                <button class="close" @onclick="Close">✕</button>
+            </div>
+
+            @if (_stage == Stage.Edit)
+            {
+                <textarea @bind="_text" @bind:event="oninput" placeholder="Paste JSON from Claude here…"></textarea>
+                @if (!string.IsNullOrEmpty(_error))
+                {
+                    <p class="error">@_error</p>
+                }
+                <div class="actions">
+                    <button class="ghost" @onclick="() => _text = string.Empty">Clear</button>
+                    <button class="primary" @onclick="OnSaveClicked" disabled="@string.IsNullOrWhiteSpace(_text)">Save</button>
+                </div>
+            }
+            else if (_stage == Stage.ConfirmOther && _confirmProfile is not null)
+            {
+                <p>This JSON is for <strong>@_confirmProfile.Name</strong>, but you're viewing <strong>@(State.Active?.Name)</strong>.</p>
+                <div class="actions">
+                    <button class="ghost" @onclick="BackToEdit">Cancel</button>
+                    <button class="primary" @onclick="ConfirmOther">Save to @_confirmProfile.Name</button>
+                </div>
+            }
+            else if (_stage == Stage.UnknownProfile && _unknownSlug is not null)
+            {
+                <p>Profile <strong>"@_unknownSlug"</strong> doesn't exist. What would you like to do?</p>
+                <div class="actions stack">
+                    <button class="primary" @onclick="CreateNewProfile">Create new profile "@_unknownSlug"</button>
+                    <select @bind="_assignTo">
+                        <option value="">Assign to existing…</option>
+                        @foreach (var p in State.Profiles)
+                        {
+                            <option value="@p.Id">@p.Name</option>
+                        }
+                    </select>
+                    <button class="primary" @onclick="AssignToExisting" disabled="@string.IsNullOrEmpty(_assignTo)">Assign</button>
+                    <button class="ghost" @onclick="BackToEdit">Cancel</button>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    private enum Stage { Edit, ConfirmOther, UnknownProfile }
+
+    private bool   _open;
+    private string _text = "";
+    private string? _error;
+    private Stage  _stage = Stage.Edit;
+    private ParsedJson? _parsed;
+    private Profile? _confirmProfile;
+    private string?  _unknownSlug;
+    private string   _assignTo = "";
+
+    public void Open()
+    {
+        _open = true; _text = ""; _error = null; _stage = Stage.Edit;
+        _parsed = null; _confirmProfile = null; _unknownSlug = null; _assignTo = "";
+        StateHasChanged();
+    }
+
+    public void Close() { _open = false; StateHasChanged(); }
+
+    private async Task OnSaveClicked()
+    {
+        _error = null;
+        try { _parsed = Import.Parse(_text); }
+        catch (JsonImportException ex) { _error = ex.Message; return; }
+
+        if (State.Active is null) { _error = "No active profile."; return; }
+        var jsonProfile = _parsed switch
+        {
+            ParsedIntake i  => i.Profile,
+            ParsedTargets t => t.Profile,
+            _ => null
+        };
+
+        var resolution = Resolver.Resolve(jsonProfile, State.Active.Id, State.Profiles);
+        switch (resolution)
+        {
+            case ResolveSaveTo s:
+                await SaveTo(s.ProfileId);
+                break;
+            case ResolveNeedsConfirm c:
+                _confirmProfile = c.OtherProfile;
+                _stage = Stage.ConfirmOther;
+                break;
+            case ResolveNeedsCreateOrAssign u:
+                _unknownSlug = u.Slug;
+                _stage = Stage.UnknownProfile;
+                break;
+        }
+    }
+
+    private async Task ConfirmOther()
+    {
+        if (_confirmProfile is null) return;
+        await State.SetActiveAsync(_confirmProfile.Id);
+        await SaveTo(_confirmProfile.Id);
+    }
+
+    private void BackToEdit() => _stage = Stage.Edit;
+
+    private async Task CreateNewProfile()
+    {
+        if (_unknownSlug is null) return;
+        var newProfile = new Profile(
+            Id: _unknownSlug,
+            Name: char.ToUpperInvariant(_unknownSlug[0]) + _unknownSlug[1..],
+            Color: "#4ade80",
+            Targets: new(),
+            PinnedNutrients: new(),
+            CreatedAt: DateTime.UtcNow);
+        await Storage.PutProfileAsync(newProfile);
+        await State.ReloadProfilesAsync();
+        await State.SetActiveAsync(newProfile.Id);
+        await SaveTo(newProfile.Id);
+    }
+
+    private async Task AssignToExisting()
+    {
+        if (string.IsNullOrEmpty(_assignTo)) return;
+        await SaveTo(_assignTo);
+    }
+
+    private async Task SaveTo(string profileId)
+    {
+        if (_parsed is ParsedIntake intake)
+        {
+            var date = intake.Date ?? State.Date;
+            await Storage.AppendItemsAsync(profileId, date, intake.Items);
+        }
+        else if (_parsed is ParsedTargets targets)
+        {
+            var profile = State.Profiles.First(p => p.Id == profileId);
+            var updated = profile with { Targets = targets.Targets };
+            await Storage.PutProfileAsync(updated);
+            await State.ReloadProfilesAsync();
+        }
+        Close();
+        await OnSaved.InvokeAsync();
+    }
+}
