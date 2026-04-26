@@ -12,6 +12,7 @@ public class JsonImportException : Exception
 public abstract record ParsedJson;
 public record ParsedIntake(string? Profile, DateOnly? Date, List<FoodItem> Items) : ParsedJson;
 public record ParsedTargets(string? Profile, Dictionary<string, NutrientValue> Targets) : ParsedJson;
+public record ParsedTrackedNutrients(string? Profile, List<string> Nutrients) : ParsedJson;
 
 public class JsonImportService
 {
@@ -37,9 +38,24 @@ public class JsonImportService
         {
             "intake"  => ParseIntake(raw),
             "targets" => ParseTargets(raw),
+            "tracked-nutrients" => ParseTrackedNutrients(raw),
             _ => throw new JsonImportException(
-                    $"Unknown type '{type}'. Expected 'intake' or 'targets'.")
+                    $"Unknown type '{type}'. Expected 'intake', 'targets', or 'tracked-nutrients'.")
         };
+    }
+
+    private ParsedTrackedNutrients ParseTrackedNutrients(string raw)
+    {
+        TrackedNutrientsJson? dto;
+        try { dto = JsonSerializer.Deserialize<TrackedNutrientsJson>(raw, Options); }
+        catch (JsonException ex) { throw new JsonImportException("Bad tracked-nutrients shape: " + ex.Message, ex); }
+        if (dto?.Nutrients is null) throw new JsonImportException("Tracked-nutrients payload missing 'nutrients' array.");
+        var normalized = dto.Nutrients
+            .Where(n => !string.IsNullOrWhiteSpace(n))
+            .Select(n => n.Trim().ToLowerInvariant())
+            .Distinct()
+            .ToList();
+        return new ParsedTrackedNutrients(dto.Profile, normalized);
     }
 
     private ParsedIntake ParseIntake(string raw)

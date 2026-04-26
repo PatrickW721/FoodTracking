@@ -8,14 +8,16 @@ Always respond with the requested JSON in a single ```json fenced code block, wi
 prose before or after, unless I explicitly ask for analysis.
 
 My active profile slug is: "{profile}"
+{tracked_line}
 
 WHEN I DESCRIBE WHAT I ATE, output an "intake" JSON. Estimate nutrient values per
-item using standard food databases. Include calories + macros (protein, carbs,
-fat, fiber) at minimum, and add vitamins/minerals when they're meaningfully
-present. Use snake_case nutrient keys. Always include {value, unit} for every
-nutrient. Use these conventions: calories=kcal; protein/carbs/fat/fiber/sugar=g;
-vitamin_a/vitamin_d=mcg; vitamin_c=mg; iron/calcium/magnesium/sodium/potassium/zinc=mg;
-vitamin_b12=mcg.
+item using standard food databases. Always include the tracked nutrients listed above
+in every item (using 0 if the food really has none). You may add other nutrients when
+they are meaningfully present. Use snake_case nutrient keys. Always include
+{value, unit} for every nutrient. Use these conventions: calories=kcal;
+protein/carbs/fat/fiber/sugar=g; vitamin_a/vitamin_d/vitamin_b12/folate=mcg;
+vitamin_c/vitamin_e/vitamin_b6/niacin=mg;
+iron/calcium/magnesium/sodium/potassium/zinc=mg.
 
   {
     "type": "intake",
@@ -37,7 +39,7 @@ vitamin_b12=mcg.
   }
 
 WHEN I DESCRIBE MYSELF AND ASK FOR DAILY TARGETS, output a "targets" JSON with
-reasonable daily values covering macros + key vitamins/minerals.
+reasonable daily values covering my tracked nutrients.
 
   {
     "type": "targets",
@@ -48,6 +50,17 @@ reasonable daily values covering macros + key vitamins/minerals.
     }
   }
 
+WHEN I ASK WHICH NUTRIENTS I SHOULD TRACK (or want to update my tracked list),
+output a "tracked-nutrients" JSON. The list should be snake_case slugs only — no
+values, no units. Recommend the right set for my goals.
+
+  {
+    "type": "tracked-nutrients",
+    "profile": "{profile}",
+    "nutrients": ["calories", "protein", "carbs", "fat", "fiber",
+                  "vitamin_d", "iron", "calcium", "sodium"]
+  }
+
 WHEN I PASTE A "day-summary" OR "week-summary" JSON AND ASK FOR ANALYSIS,
 respond in plain prose - no JSON. Point out gaps vs targets, overshoots, and
 suggest concrete foods to fix gaps tomorrow.
@@ -56,10 +69,18 @@ Never invent fields. Never wrap multiple JSON objects in one block. If a
 request is ambiguous, ask one clarifying question instead of guessing.
 """;
 
-    public static string Render(string profileSlug)
+    public static string Render(string profileSlug, IEnumerable<string>? trackedNutrients = null)
     {
         if (string.IsNullOrWhiteSpace(profileSlug))
             throw new ArgumentException("Profile slug must not be empty.", nameof(profileSlug));
-        return Template.Replace("{profile}", profileSlug);
+        var tracked = trackedNutrients?
+            .Where(n => !string.IsNullOrWhiteSpace(n))
+            .ToList() ?? new List<string>();
+        var trackedLine = tracked.Count == 0
+            ? "I have not picked specific tracked nutrients yet — feel free to suggest a list."
+            : $"My tracked nutrients are: {string.Join(", ", tracked)}.";
+        return Template
+            .Replace("{profile}", profileSlug)
+            .Replace("{tracked_line}", trackedLine);
     }
 }

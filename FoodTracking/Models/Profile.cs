@@ -6,4 +6,5 @@ public record Profile(
     string Color,
     Dictionary<string, NutrientValue> Targets,
     List<string> PinnedNutrients,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    List<string>? TrackedNutrients = null);

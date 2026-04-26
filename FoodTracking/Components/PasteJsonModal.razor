@@ -151,6 +151,13 @@
             await Storage.PutProfileAsync(updated);
             await State.ReloadProfilesAsync();
         }
+        else if (_parsed is ParsedTrackedNutrients tracked)
+        {
+            var profile = State.Profiles.First(p => p.Id == profileId);
+            var updated = profile with { TrackedNutrients = tracked.Nutrients };
+            await Storage.PutProfileAsync(updated);
+            await State.ReloadProfilesAsync();
+        }
         Close();
         await OnSaved.InvokeAsync();
     }

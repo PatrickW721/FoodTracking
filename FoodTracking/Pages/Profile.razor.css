@@ -3,9 +3,10 @@ h3 { font-size: 12px; color: #888; text-transform: uppercase; letter-spacing: 1p
 .hint { color: #888; font-size: 12px; margin: 0 0 8px; }
 .targets { list-style: none; padding: 0; margin: 0 0 8px; }
 .targets li { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #1f1f1f; font-size: 13px; }
-.pin-grid { display: flex; flex-wrap: wrap; gap: 6px; }
-.pin { background: #1a1a1a; color: #888; padding: 6px 12px; border-radius: 16px; border: 1px solid #2a2a2a; font-size: 12px; cursor: pointer; }
+.pin-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.pin { background: #1a1a1a; color: #888; padding: 6px 12px; border-radius: 16px; border: 1px solid #2a2a2a; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
 .pin.on { background: #4ade80; color: #0a0a0a; border-color: #4ade80; }
+.pin .x { font-weight: 700; opacity: 0.6; }
 .profiles { list-style: none; padding: 0; margin: 0 0 8px; }
 .profiles li { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
 .profiles .dot { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; }

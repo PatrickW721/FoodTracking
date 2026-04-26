@@ -44,8 +44,31 @@
         </section>
 
         <section>
-            <h3>Pinned nutrients</h3>
-            <p class="hint">Up to 5 nutrients shown on the Today screen.</p>
+            <h3>Tracked nutrients</h3>
+            @if (TrackedKeys().Count == 0)
+            {
+                <p class="hint">No tracked nutrients yet. Tap "Copy AI prompt", ask Claude which nutrients to track for your goals, then paste Claude's response here.</p>
+            }
+            else
+            {
+                <div class="pin-grid">
+                    @foreach (var key in TrackedKeys())
+                    {
+                        <button class="pin on" @onclick="() => UntrackKey(key)" title="Tap to remove">
+                            @NutrientUnitRegistry.DisplayFor(key) <span class="x">×</span>
+                        </button>
+                    }
+                </div>
+            }
+            <div class="actions-row">
+                <button class="action paste" @onclick="OpenPaste">＋ Paste nutrient list</button>
+                <button class="action prompt" @onclick="CopyAiPrompt">📋 AI prompt</button>
+            </div>
+        </section>
+
+        <section>
+            <h3>Pinned nutrients (Today summary)</h3>
+            <p class="hint">Up to 5 nutrients shown on the Today screen at the top.</p>
             <div class="pin-grid">
                 @foreach (var key in CandidateKeys())
                 {
@@ -138,13 +161,25 @@
         var active = State.Active!;
         var slug = Slug.From(active.Name);
         if (string.IsNullOrEmpty(slug)) slug = active.Id;
-        var prompt = AiPromptTemplate.Render(slug);
+        var prompt = AiPromptTemplate.Render(slug, active.TrackedNutrients);
         var ok = await JS.InvokeAsync<bool>("clipboardInterop.copy", prompt);
         _copyMessage = ok ? "AI prompt copied — paste into Claude." : "Couldn't copy automatically. Tap and hold here to copy manually.";
         StateHasChanged();
         await Task.Delay(2400);
         _copyMessage = null;
         StateHasChanged();
+    }
+
+    private List<string> TrackedKeys() =>
+        State.Active!.TrackedNutrients ?? new List<string>();
+
+    private async Task UntrackKey(string key)
+    {
+        var current = State.Active!.TrackedNutrients ?? new List<string>();
+        var updated = current.Where(k => !string.Equals(k, key, StringComparison.OrdinalIgnoreCase)).ToList();
+        var profile = State.Active with { TrackedNutrients = updated };
+        await Storage.PutProfileAsync(profile);
+        await State.ReloadProfilesAsync();
     }
 
     private async Task Switch(string id) => await State.SetActiveAsync(id);

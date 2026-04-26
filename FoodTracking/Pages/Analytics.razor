@@ -92,7 +92,12 @@
     private IEnumerable<string> AllKeys()
     {
         var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var k in DefaultDisplayKeys) keys.Add(k);
+        // Prefer the user's tracked-nutrients list; fall back to defaults if not configured.
+        var tracked = State.Active!.TrackedNutrients;
+        if (tracked is { Count: > 0 })
+            foreach (var k in tracked) keys.Add(k);
+        else
+            foreach (var k in DefaultDisplayKeys) keys.Add(k);
         foreach (var k in State.Active!.Targets.Keys) keys.Add(k);
         foreach (var k in _totals.Keys) keys.Add(k);
         return keys.OrderBy(k => k);
