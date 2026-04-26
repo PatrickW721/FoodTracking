@@ -1,0 +1,10 @@
+<div class="seg">
+    <div class="seg-opt @(Mode == "day" ? "active" : "")" @onclick="@(() => Pick("day"))">Today</div>
+    <div class="seg-opt @(Mode == "week" ? "active" : "")" @onclick="@(() => Pick("week"))">Week</div>
+</div>
+
+@code {
+    [Parameter] public string Mode { get; set; } = "day";
+    [Parameter] public EventCallback<string> ModeChanged { get; set; }
+    private Task Pick(string m) => ModeChanged.InvokeAsync(m);
+}

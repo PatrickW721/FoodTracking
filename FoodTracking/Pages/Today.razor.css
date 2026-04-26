@@ -1,0 +1,12 @@
+.summary { background: #1a1a1a; border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+.sum-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.sum-name { font-size: 11px; color: #aaa; text-transform: uppercase; letter-spacing: 0.5px; }
+.sum-val { font-size: 11px; color: #ddd; }
+.sum-bar { width: 100%; height: 5px; background: #2a2a2a; border-radius: 3px; overflow: hidden; margin-bottom: 8px; }
+.sum-bar-fill { height: 100%; background: #4ade80; border-radius: 3px; }
+.actions { display: flex; gap: 8px; margin-bottom: 12px; }
+.action { flex: 1; padding: 11px; border-radius: 11px; font-size: 13px; font-weight: 700; text-align: center; border: 0; cursor: pointer; }
+.action.paste { background: linear-gradient(135deg, #4ade80, #22c55e); color: #0a0a0a; }
+.action.copy { background: #2a2a2a; color: #4ade80; border: 1px solid #333; }
+.empty { color: #777; text-align: center; padding: 24px 12px; font-size: 13px; }
+.day-header { font-size: 12px; color: #888; margin: 14px 0 6px; text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }

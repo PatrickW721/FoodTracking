@@ -1,4 +1,142 @@
 @page "/"
+@inject ProfileStateService State
+@inject IStorageService Storage
+@inject JsonExportService Export
+@inject IJSRuntime JS
+@implements IDisposable
+
 <CascadingValue Value="@("Today")" Name="Title">
-    <p>Today (placeholder)</p>
+    @if (State.Active is null)
+    {
+        <p class="empty">No profiles yet. Go to <a href="profile">Profile</a> to create one.</p>
+    }
+    else
+    {
+        <DayWeekToggle Mode="@_mode" ModeChanged="OnModeChanged" />
+        <PillsCalendar Selected="@State.Date" SelectedChanged="OnDatePicked" IsTargetMet="@IsDayMet" />
+
+        <div class="summary">
+            @foreach (var key in PinnedKeys())
+            {
+                var actual = _totals.GetValueOrDefault(key);
+                var target = State.Active.Targets.GetValueOrDefault(key);
+                <div class="sum-row">
+                    <span class="sum-name">@NutrientUnitRegistry.DisplayFor(key)</span>
+                    <span class="sum-val">
+                        @(actual is null ? "0" : actual.Value.ToString("0.#"))@(target is null ? "" : $" / {target.Value:0.#}")
+                        @(target?.Unit ?? actual?.Unit ?? "")
+                    </span>
+                </div>
+                <div class="sum-bar">
+                    <div class="sum-bar-fill" style="width:@(PercentFor(actual, target))%"></div>
+                </div>
+            }
+        </div>
+
+        <div class="actions">
+            <button class="action paste" @onclick="OpenPaste">＋ Paste JSON</button>
+            <button class="action copy" @onclick="CopyJson">↗ Copy JSON</button>
+        </div>
+
+        @if (_mode == "day")
+        {
+            @foreach (var item in _entry?.Items ?? new())
+            {
+                <EntryRow Item="item" />
+            }
+            @if ((_entry?.Items?.Count ?? 0) == 0)
+            {
+                <p class="empty">No entries yet for this day.</p>
+            }
+        }
+        else
+        {
+            @foreach (var e in _weekEntries.OrderBy(e => e.Date))
+            {
+                <h3 class="day-header">@e.Date.ToString("ddd MMM d")</h3>
+                @foreach (var item in e.Items)
+                {
+                    <EntryRow Item="item" />
+                }
+            }
+            @if (_weekEntries.Count == 0)
+            {
+                <p class="empty">No entries this week.</p>
+            }
+        }
+
+        <PasteJsonModal @ref="_modal" OnSaved="OnPasted" />
+    }
 </CascadingValue>
+
+@code {
+    private string _mode = "day";
+    private FoodEntry? _entry;
+    private List<FoodEntry> _weekEntries = new();
+    private Dictionary<string, NutrientValue> _totals = new();
+    private PasteJsonModal? _modal;
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.Changed += OnStateChanged;
+        await Reload();
+    }
+    public void Dispose() => State.Changed -= OnStateChanged;
+    private void OnStateChanged() => InvokeAsync(async () => { await Reload(); StateHasChanged(); });
+
+    private async Task Reload()
+    {
+        if (State.Active is null) return;
+        if (_mode == "day")
+        {
+            _entry = await Storage.GetEntryAsync(State.Active.Id, State.Date);
+            _totals = TotalsCalculator.SumItems(_entry?.Items ?? new());
+        }
+        else
+        {
+            var (from, to) = WeekRange(State.Date);
+            _weekEntries = await Storage.GetEntriesInRangeAsync(State.Active.Id, from, to);
+            _totals = TotalsCalculator.SumDays(_weekEntries);
+        }
+    }
+
+    private async Task OnModeChanged(string mode) { _mode = mode; await Reload(); }
+    private async Task OnDatePicked(DateOnly d) { State.SetDate(d); await Reload(); }
+    private async Task OnPasted() { await Reload(); StateHasChanged(); }
+
+    private void OpenPaste() => _modal?.Open();
+
+    private async Task CopyJson()
+    {
+        if (State.Active is null) return;
+        string json;
+        if (_mode == "day")
+            json = Export.ExportDay(State.Active, State.Date, _entry);
+        else
+        {
+            var (from, to) = WeekRange(State.Date);
+            json = Export.ExportWeek(State.Active, from, to, _weekEntries);
+        }
+        await JS.InvokeVoidAsync("clipboardInterop.copy", json);
+    }
+
+    private IEnumerable<string> PinnedKeys() =>
+        State.Active!.PinnedNutrients.Count == 0
+            ? new[] { "calories", "protein", "carbs", "fat" }
+            : State.Active.PinnedNutrients;
+
+    private static int PercentFor(NutrientValue? a, NutrientValue? t)
+    {
+        if (a is null || t is null) return 0;
+        try { return Math.Min(100, TotalsCalculator.Percent(a, t)); } catch { return 0; }
+    }
+
+    private bool IsDayMet(DateOnly _) => false; // Phase-2 enrichment; simple "all green" check could go here
+
+    public static (DateOnly from, DateOnly to) WeekRange(DateOnly d)
+    {
+        var diff = ((int)d.DayOfWeek + 6) % 7; // Monday = 0
+        var from = d.AddDays(-diff);
+        return (from, from.AddDays(6));
+    }
+}

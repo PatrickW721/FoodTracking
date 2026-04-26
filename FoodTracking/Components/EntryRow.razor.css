@@ -1,0 +1,5 @@
+.entry { background: #1a1a1a; border-radius: 10px; padding: 10px; margin-bottom: 6px; }
+.entry-head { display: flex; justify-content: space-between; align-items: baseline; }
+.entry-name { font-size: 13px; color: #eee; font-weight: 600; }
+.entry-kcal { font-size: 12px; color: #4ade80; font-weight: 600; }
+.entry-meta { font-size: 11px; color: #777; margin-top: 2px; }

@@ -1,0 +1,26 @@
+<div class="entry">
+    <div class="entry-head">
+        <span class="entry-name">@Item.Name</span>
+        @if (Item.Nutrients.TryGetValue("calories", out var kcal))
+        {
+            <span class="entry-kcal">@kcal.Value.ToString("0") kcal</span>
+        }
+    </div>
+    <div class="entry-meta">@Item.Amount@Macros</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public FoodItem Item { get; set; } = default!;
+
+    private string Macros
+    {
+        get
+        {
+            var parts = new List<string>();
+            foreach (var key in new[] { "protein", "fat", "carbs" })
+                if (Item.Nutrients.TryGetValue(key, out var v))
+                    parts.Add($"{v.Value:0.#}{v.Unit} {key}");
+            return parts.Count == 0 ? "" : " · " + string.Join(" · ", parts);
+        }
+    }
+}
