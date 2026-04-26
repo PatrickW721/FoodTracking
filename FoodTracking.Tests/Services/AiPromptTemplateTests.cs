@@ -55,4 +55,13 @@ public class AiPromptTemplateTests
         Assert.Contains("My tracked nutrients are: calories, protein, iron.", prompt);
         Assert.DoesNotContain("not picked specific tracked nutrients", prompt);
     }
+
+    [Fact]
+    public void Substitutes_today_date_when_provided()
+    {
+        var prompt = AiPromptTemplate.Render("patrick", null, new DateOnly(2026, 4, 26));
+        Assert.Contains("Today's date: 2026-04-26", prompt);
+        Assert.Contains("\"date\": \"2026-04-26\"", prompt);
+        Assert.DoesNotContain("{today_date}", prompt);
+    }
 }
