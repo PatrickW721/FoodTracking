@@ -24,10 +24,11 @@ jobs:
       - name: Publish
         run: dotnet publish FoodTracking -c Release -o publish
 
-      - name: Fix base href for GitHub Pages
+      - name: Fix base href and service-worker base path for GitHub Pages
         run: |
           REPO=$(echo "${{ github.repository }}" | cut -d'/' -f2)
           sed -i "s|<base href=\"/\" />|<base href=\"/$REPO/\" />|g" publish/wwwroot/index.html
+          sed -i "s|const base = \"/\";|const base = \"/$REPO/\";|g" publish/wwwroot/service-worker.js
 
       - name: Add 404.html (GitHub Pages SPA fallback)
         run: cp publish/wwwroot/index.html publish/wwwroot/404.html

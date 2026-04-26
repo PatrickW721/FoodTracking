@@ -23,9 +23,7 @@
                 {
                     var actual = _totals.GetValueOrDefault(key);
                     var target = TargetFor(key);
-                    var pct = (actual is not null && target is not null && target.Value > 0)
-                        ? (int?)TotalsCalculator.Percent(actual, target)
-                        : null;
+                    var pct = SafePercent(actual, target);
                     var unit = target?.Unit ?? actual?.Unit ?? "";
                     var valueText = target is null
                         ? $"{actual?.Value:0.#} {unit}"
@@ -75,6 +73,13 @@
         var t = State.Active!.Targets.GetValueOrDefault(key);
         if (t is null) return null;
         return _mode == "week" ? new NutrientValue(t.Value * 7, t.Unit) : t;
+    }
+
+    private static int? SafePercent(NutrientValue? actual, NutrientValue? target)
+    {
+        if (actual is null || target is null || target.Value == 0) return null;
+        try { return TotalsCalculator.Percent(actual, target); }
+        catch { return null; }
     }
 
     private IEnumerable<string> AllKeys()
