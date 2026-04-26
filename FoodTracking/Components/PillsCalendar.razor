@@ -1,0 +1,43 @@
+<div class="pills-cal">
+    <div class="month-label">@CurrentMonthLabel</div>
+    <div class="pills-strip">
+        @foreach (var d in Days)
+        {
+            <div class="pill @(d == Selected ? "active" : "")"
+                 @onclick="() => OnPick(d)">
+                <span class="dow">@DowLabel(d)</span>
+                <span class="num">@d.Day</span>
+                @if (d != Selected && IsTargetMet?.Invoke(d) == true)
+                {
+                    <span class="dot met"></span>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public DateOnly Selected { get; set; }
+    [Parameter] public EventCallback<DateOnly> SelectedChanged { get; set; }
+    [Parameter] public Func<DateOnly, bool>? IsTargetMet { get; set; }
+
+    // Render 14 days centered on Selected (7 before, 6 after).
+    private IEnumerable<DateOnly> Days =>
+        Enumerable.Range(-7, 14).Select(i => Selected.AddDays(i));
+
+    private string CurrentMonthLabel => Selected.ToString("MMM yyyy");
+
+    private static string DowLabel(DateOnly d) => d.DayOfWeek switch
+    {
+        DayOfWeek.Monday    => "M",
+        DayOfWeek.Tuesday   => "T",
+        DayOfWeek.Wednesday => "W",
+        DayOfWeek.Thursday  => "T",
+        DayOfWeek.Friday    => "F",
+        DayOfWeek.Saturday  => "S",
+        DayOfWeek.Sunday    => "S",
+        _ => "?"
+    };
+
+    private Task OnPick(DateOnly d) => SelectedChanged.InvokeAsync(d);
+}
