@@ -62,4 +62,32 @@ public class ProfileResolverTests
         var save = Assert.IsType<ResolveSaveTo>(result);
         Assert.Equal("patrick", save.ProfileId);
     }
+
+    [Fact]
+    public void Renamed_profile_matches_by_slug_of_name()
+    {
+        // Original Lisa profile renamed to "Panisara" — Id stays "lisa", Name is now "Panisara".
+        var renamed = new Profile("lisa", "Panisara", "#fff", new(), new(), DateTime.UtcNow);
+        var result = _r.Resolve("panisara", _patrick.Id, new[]{ _patrick, renamed });
+        var confirm = Assert.IsType<ResolveNeedsConfirm>(result);
+        Assert.Equal("lisa", confirm.OtherProfile.Id);
+        Assert.Equal("Panisara", confirm.OtherProfile.Name);
+    }
+
+    [Fact]
+    public void Renamed_profile_with_active_id_saves_directly()
+    {
+        var renamed = new Profile("lisa", "Panisara", "#fff", new(), new(), DateTime.UtcNow);
+        var result = _r.Resolve("panisara", "lisa", new[]{ renamed });
+        var save = Assert.IsType<ResolveSaveTo>(result);
+        Assert.Equal("lisa", save.ProfileId);
+    }
+
+    [Fact]
+    public void Multi_word_name_matches_underscored_slug()
+    {
+        var renamed = new Profile("lisa", "Mother In Law", "#fff", new(), new(), DateTime.UtcNow);
+        var result = _r.Resolve("mother_in_law", _patrick.Id, new[]{ _patrick, renamed });
+        Assert.IsType<ResolveNeedsConfirm>(result);
+    }
 }

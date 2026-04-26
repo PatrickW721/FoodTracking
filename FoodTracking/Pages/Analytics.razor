@@ -82,9 +82,17 @@
         catch { return null; }
     }
 
+    private static readonly string[] DefaultDisplayKeys = new[]
+    {
+        "calories", "protein", "carbs", "fat", "fiber",
+        "vitamin_a", "vitamin_c", "vitamin_d", "vitamin_b12",
+        "iron", "calcium", "magnesium", "sodium", "potassium"
+    };
+
     private IEnumerable<string> AllKeys()
     {
         var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var k in DefaultDisplayKeys) keys.Add(k);
         foreach (var k in State.Active!.Targets.Keys) keys.Add(k);
         foreach (var k in _totals.Keys) keys.Add(k);
         return keys.OrderBy(k => k);

@@ -18,7 +18,7 @@
             <h3>Targets</h3>
             @if (State.Active.Targets.Count == 0)
             {
-                <p class="hint">No targets set. Paste a "targets" JSON from Claude or use the AI prompt below.</p>
+                <p class="hint">No targets set. Tap "Copy AI prompt", paste it into Claude, ask Claude for daily targets, then paste Claude's response here.</p>
             }
             else
             {
@@ -32,7 +32,14 @@
                     }
                 </ul>
             }
-            <button class="primary" @onclick="OpenPaste">＋ Paste targets JSON</button>
+            <div class="actions-row">
+                <button class="action paste" @onclick="OpenPaste">＋ Paste targets</button>
+                <button class="action prompt" @onclick="CopyAiPrompt">📋 AI prompt</button>
+            </div>
+            @if (_copyMessage is not null)
+            {
+                <p class="ok">@_copyMessage</p>
+            }
             <PasteJsonModal @ref="_modal" OnSaved="OnSaved" />
         </section>
 
@@ -51,26 +58,29 @@
         </section>
 
         <section>
-            <h3>AI prompt for Claude</h3>
-            <p class="hint">Paste this as the first message in a Claude conversation. Claude will then know exactly what JSON to emit.</p>
-            <button class="primary" @onclick="CopyAiPrompt">📋 Copy AI prompt</button>
-            @if (_promptCopied)
-            {
-                <p class="ok">Copied — paste into Claude.</p>
-            }
-        </section>
-
-        <section>
             <h3>Profiles</h3>
             <ul class="profiles">
                 @foreach (var p in State.Profiles)
                 {
                     <li class="@(p.Id == State.Active.Id ? "active" : "")">
                         <span class="dot" style="background:@p.Color"></span>
-                        <span class="name">@p.Name</span>
-                        @if (p.Id != State.Active.Id)
+                        @if (_editingId == p.Id)
                         {
-                            <button class="ghost" @onclick="() => Switch(p.Id)">Switch</button>
+                            <input class="rename-input"
+                                   @bind="_editingName"
+                                   @bind:event="oninput"
+                                   @onkeydown="@(e => OnRenameKeyDown(e, p.Id))" />
+                            <button class="icon" title="Save" @onclick="() => SaveRename(p.Id)">✓</button>
+                            <button class="icon" title="Cancel" @onclick="CancelRename">✕</button>
+                        }
+                        else
+                        {
+                            <span class="name">@p.Name</span>
+                            <button class="icon" title="Rename" @onclick="() => StartRename(p)">✎</button>
+                            @if (p.Id != State.Active.Id)
+                            {
+                                <button class="ghost" @onclick="() => Switch(p.Id)">Switch</button>
+                            }
                         }
                     </li>
                 }
@@ -84,7 +94,9 @@
 @code {
     private PasteJsonModal? _modal;
     private string _newProfileName = "";
-    private bool _promptCopied;
+    private string? _copyMessage;
+    private string? _editingId;
+    private string _editingName = "";
 
     protected override void OnInitialized() => State.Changed += Refresh;
     public void Dispose() => State.Changed -= Refresh;
@@ -123,14 +135,52 @@
 
     private async Task CopyAiPrompt()
     {
-        var prompt = AiPromptTemplate.Render(State.Active!.Id);
-        await JS.InvokeVoidAsync("clipboardInterop.copy", prompt);
-        _promptCopied = true;
+        var active = State.Active!;
+        var slug = Slug.From(active.Name);
+        if (string.IsNullOrEmpty(slug)) slug = active.Id;
+        var prompt = AiPromptTemplate.Render(slug);
+        var ok = await JS.InvokeAsync<bool>("clipboardInterop.copy", prompt);
+        _copyMessage = ok ? "AI prompt copied — paste into Claude." : "Couldn't copy automatically. Tap and hold here to copy manually.";
         StateHasChanged();
-        _ = Task.Delay(2000).ContinueWith(_ => InvokeAsync(() => { _promptCopied = false; StateHasChanged(); }));
+        await Task.Delay(2400);
+        _copyMessage = null;
+        StateHasChanged();
     }
 
     private async Task Switch(string id) => await State.SetActiveAsync(id);
+
+    private void StartRename(FoodTracking.Models.Profile p)
+    {
+        _editingId = p.Id;
+        _editingName = p.Name;
+    }
+
+    private void CancelRename()
+    {
+        _editingId = null;
+        _editingName = "";
+    }
+
+    private async Task SaveRename(string id)
+    {
+        var name = _editingName.Trim();
+        var existing = State.Profiles.FirstOrDefault(p => p.Id == id);
+        if (existing is null || string.IsNullOrEmpty(name) || name == existing.Name)
+        {
+            CancelRename();
+            return;
+        }
+        var updated = existing with { Name = name };
+        await Storage.PutProfileAsync(updated);
+        await State.ReloadProfilesAsync();
+        CancelRename();
+    }
+
+    private async Task OnRenameKeyDown(KeyboardEventArgs e, string id)
+    {
+        if (e.Key == "Enter") await SaveRename(id);
+        else if (e.Key == "Escape") CancelRename();
+    }
 
     private async Task AddProfile()
     {

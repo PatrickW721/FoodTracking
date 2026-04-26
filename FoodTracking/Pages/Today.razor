@@ -34,9 +34,14 @@
         </div>
 
         <div class="actions">
-            <button class="action paste" @onclick="OpenPaste">＋ Paste JSON</button>
+            <button class="action paste" @onclick="OpenPaste">＋ Paste</button>
             <button class="action copy" @onclick="CopyJson">↗ Copy JSON</button>
+            <button class="action prompt" @onclick="CopyAiPrompt">📋 AI prompt</button>
         </div>
+        @if (_copyMessage is not null)
+        {
+            <p class="ok">@_copyMessage</p>
+        }
 
         @if (_mode == "day")
         {
@@ -106,6 +111,8 @@
 
     private void OpenPaste() => _modal?.Open();
 
+    private string? _copyMessage;
+
     private async Task CopyJson()
     {
         if (State.Active is null) return;
@@ -117,7 +124,31 @@
             var (from, to) = WeekRange(State.Date);
             json = Export.ExportWeek(State.Active, from, to, _weekEntries);
         }
-        await JS.InvokeVoidAsync("clipboardInterop.copy", json);
+        var ok = await JS.InvokeAsync<bool>("clipboardInterop.copy", json);
+        await FlashCopied(ok
+            ? (_mode == "day" ? "Day JSON copied" : "Week JSON copied")
+            : "Couldn't copy automatically. Try again.");
+    }
+
+    private async Task CopyAiPrompt()
+    {
+        if (State.Active is null) return;
+        var slug = Slug.From(State.Active.Name);
+        if (string.IsNullOrEmpty(slug)) slug = State.Active.Id;
+        var prompt = AiPromptTemplate.Render(slug);
+        var ok = await JS.InvokeAsync<bool>("clipboardInterop.copy", prompt);
+        await FlashCopied(ok
+            ? "AI prompt copied — paste into Claude"
+            : "Couldn't copy automatically. Try again.");
+    }
+
+    private async Task FlashCopied(string message)
+    {
+        _copyMessage = message;
+        StateHasChanged();
+        await Task.Delay(2400);
+        _copyMessage = null;
+        StateHasChanged();
     }
 
     private IEnumerable<string> PinnedKeys() =>

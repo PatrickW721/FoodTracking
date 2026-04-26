@@ -17,11 +17,19 @@ public class ProfileResolver
         if (string.IsNullOrWhiteSpace(jsonProfile))
             return new ResolveSaveTo(activeProfileId, SwitchActive: false);
 
-        var match = allProfiles.FirstOrDefault(p =>
-            string.Equals(p.Id, jsonProfile, StringComparison.OrdinalIgnoreCase));
+        var profiles = allProfiles.ToList();
+        var jsonSlug = Slug.From(jsonProfile);
+
+        // Match by stable Id (case-insensitive) OR by current Name slugified.
+        // The Name match handles renamed profiles: a profile created as "lisa"
+        // and renamed to "Panisara" should still match jsonProfile = "panisara".
+        var match = profiles.FirstOrDefault(p =>
+            string.Equals(p.Id, jsonProfile, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(p.Id, jsonSlug, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(Slug.From(p.Name), jsonSlug, StringComparison.OrdinalIgnoreCase));
 
         if (match is null)
-            return new ResolveNeedsCreateOrAssign(jsonProfile.ToLowerInvariant());
+            return new ResolveNeedsCreateOrAssign(jsonSlug);
 
         if (string.Equals(match.Id, activeProfileId, StringComparison.OrdinalIgnoreCase))
             return new ResolveSaveTo(match.Id, SwitchActive: false);

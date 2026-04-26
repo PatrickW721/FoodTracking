@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "FoodTracking",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "FoodTracking", "--no-build"],
+      "port": 5261
+    }
+  ]
+}
