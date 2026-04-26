@@ -1,4 +1,87 @@
 @page "/analytics"
+@inject ProfileStateService State
+@inject IStorageService Storage
+@implements IDisposable
+
 <CascadingValue Value="@("Analytics")" Name="Title">
-    <p>Analytics (placeholder)</p>
+    @if (State.Active is null)
+    {
+        <p class="empty">No profile selected.</p>
+    }
+    else
+    {
+        <DayWeekToggle Mode="@_mode" ModeChanged="OnModeChanged" />
+        <PillsCalendar Selected="@State.Date" SelectedChanged="OnDatePicked" />
+
+        @foreach (var category in new[] { NutrientCategory.Macros, NutrientCategory.Vitamins, NutrientCategory.Minerals, NutrientCategory.Other })
+        {
+            var keys = AllKeys().Where(k => NutrientUnitRegistry.CategoryFor(k) == category).ToList();
+            if (keys.Count == 0) continue;
+            <div class="cat">
+                <div class="cat-head">@category.ToString()</div>
+                @foreach (var key in keys)
+                {
+                    var actual = _totals.GetValueOrDefault(key);
+                    var target = TargetFor(key);
+                    var pct = (actual is not null && target is not null && target.Value > 0)
+                        ? (int?)TotalsCalculator.Percent(actual, target)
+                        : null;
+                    var unit = target?.Unit ?? actual?.Unit ?? "";
+                    var valueText = target is null
+                        ? $"{actual?.Value:0.#} {unit}"
+                        : $"{actual?.Value ?? 0:0.#} / {target.Value:0.#} {unit}";
+                    <NutrientBar Name="@NutrientUnitRegistry.DisplayFor(key)"
+                                 Value="@valueText"
+                                 Percent="@pct" />
+                }
+            </div>
+        }
+    }
 </CascadingValue>
+
+@code {
+    private string _mode = "day";
+    private Dictionary<string, NutrientValue> _totals = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.Changed += OnStateChanged;
+        await Reload();
+    }
+    public void Dispose() => State.Changed -= OnStateChanged;
+    private void OnStateChanged() => InvokeAsync(async () => { await Reload(); StateHasChanged(); });
+
+    private async Task Reload()
+    {
+        if (State.Active is null) return;
+        if (_mode == "day")
+        {
+            var entry = await Storage.GetEntryAsync(State.Active.Id, State.Date);
+            _totals = TotalsCalculator.SumItems(entry?.Items ?? new());
+        }
+        else
+        {
+            var (from, to) = Pages.Today.WeekRange(State.Date);
+            var entries = await Storage.GetEntriesInRangeAsync(State.Active.Id, from, to);
+            _totals = TotalsCalculator.SumDays(entries);
+        }
+    }
+
+    private async Task OnModeChanged(string m) { _mode = m; await Reload(); }
+    private async Task OnDatePicked(DateOnly d) { State.SetDate(d); await Reload(); }
+
+    private NutrientValue? TargetFor(string key)
+    {
+        var t = State.Active!.Targets.GetValueOrDefault(key);
+        if (t is null) return null;
+        return _mode == "week" ? new NutrientValue(t.Value * 7, t.Unit) : t;
+    }
+
+    private IEnumerable<string> AllKeys()
+    {
+        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var k in State.Active!.Targets.Keys) keys.Add(k);
+        foreach (var k in _totals.Keys) keys.Add(k);
+        return keys.OrderBy(k => k);
+    }
+}
