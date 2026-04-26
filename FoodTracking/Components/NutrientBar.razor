@@ -1,0 +1,34 @@
+<div class="nut">
+    <div class="nut-row">
+        <span class="nut-name">@Name</span>
+        <span class="nut-meta">
+            <span class="nut-val">@Value</span>
+            @if (Percent.HasValue)
+            {
+                <span class="nut-pct @ColorClass(Percent.Value)">@Percent.Value%</span>
+            }
+            else
+            {
+                <span class="nut-no-target">no target</span>
+            }
+        </span>
+    </div>
+    @if (Percent.HasValue)
+    {
+        <div class="bar"><div class="bar-fill @ColorClass(Percent.Value)" style="width:@(Math.Min(100, Percent.Value))%"></div></div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+    [Parameter] public int? Percent { get; set; }
+
+    public static string ColorClass(int pct) => pct switch
+    {
+        < 65  => "red",
+        < 70  => "amber",
+        <= 110 => "green",
+        _ => "over"
+    };
+}
