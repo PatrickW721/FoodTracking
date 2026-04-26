@@ -1,4 +1,147 @@
 @page "/profile"
+@inject ProfileStateService State
+@inject IStorageService Storage
+@inject IJSRuntime JS
+@implements IDisposable
+
 <CascadingValue Value="@("Profile")" Name="Title">
-    <p>Profile (placeholder)</p>
+    @if (State.Active is null)
+    {
+        <p class="empty">No profile yet.</p>
+        <button class="primary" @onclick="CreateFirstProfile">Create "Patrick"</button>
+    }
+    else
+    {
+        <h2>@State.Active.Name</h2>
+
+        <section>
+            <h3>Targets</h3>
+            @if (State.Active.Targets.Count == 0)
+            {
+                <p class="hint">No targets set. Paste a "targets" JSON from Claude or use the AI prompt below.</p>
+            }
+            else
+            {
+                <ul class="targets">
+                    @foreach (var (key, val) in State.Active.Targets.OrderBy(kv => kv.Key))
+                    {
+                        <li>
+                            <span>@NutrientUnitRegistry.DisplayFor(key)</span>
+                            <span>@val.Value @val.Unit</span>
+                        </li>
+                    }
+                </ul>
+            }
+            <button class="primary" @onclick="OpenPaste">＋ Paste targets JSON</button>
+            <PasteJsonModal @ref="_modal" OnSaved="OnSaved" />
+        </section>
+
+        <section>
+            <h3>Pinned nutrients</h3>
+            <p class="hint">Up to 5 nutrients shown on the Today screen.</p>
+            <div class="pin-grid">
+                @foreach (var key in CandidateKeys())
+                {
+                    var pinned = State.Active.PinnedNutrients.Contains(key);
+                    <button class="pin @(pinned ? "on" : "")" @onclick="() => TogglePin(key)" disabled="@(!pinned && State.Active.PinnedNutrients.Count >= 5)">
+                        @NutrientUnitRegistry.DisplayFor(key)
+                    </button>
+                }
+            </div>
+        </section>
+
+        <section>
+            <h3>AI prompt for Claude</h3>
+            <p class="hint">Paste this as the first message in a Claude conversation. Claude will then know exactly what JSON to emit.</p>
+            <button class="primary" @onclick="CopyAiPrompt">📋 Copy AI prompt</button>
+            @if (_promptCopied)
+            {
+                <p class="ok">Copied — paste into Claude.</p>
+            }
+        </section>
+
+        <section>
+            <h3>Profiles</h3>
+            <ul class="profiles">
+                @foreach (var p in State.Profiles)
+                {
+                    <li class="@(p.Id == State.Active.Id ? "active" : "")">
+                        <span class="dot" style="background:@p.Color"></span>
+                        <span class="name">@p.Name</span>
+                        @if (p.Id != State.Active.Id)
+                        {
+                            <button class="ghost" @onclick="() => Switch(p.Id)">Switch</button>
+                        }
+                    </li>
+                }
+            </ul>
+            <input @bind="_newProfileName" placeholder="New profile name…" />
+            <button class="primary" @onclick="AddProfile" disabled="@string.IsNullOrWhiteSpace(_newProfileName)">＋ Add profile</button>
+        </section>
+    }
 </CascadingValue>
+
+@code {
+    private PasteJsonModal? _modal;
+    private string _newProfileName = "";
+    private bool _promptCopied;
+
+    protected override void OnInitialized() => State.Changed += Refresh;
+    public void Dispose() => State.Changed -= Refresh;
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    private async Task CreateFirstProfile()
+    {
+        var p = new FoodTracking.Models.Profile("patrick", "Patrick", "#4ade80", new(), new(), DateTime.UtcNow);
+        await Storage.PutProfileAsync(p);
+        await State.ReloadProfilesAsync();
+        await State.SetActiveAsync(p.Id);
+    }
+
+    private void OpenPaste() => _modal?.Open();
+    private async Task OnSaved() => await State.ReloadProfilesAsync();
+
+    private IEnumerable<string> CandidateKeys()
+    {
+        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var k in State.Active!.Targets.Keys) keys.Add(k);
+        // also surface common defaults so user can pin them even before targets exist
+        foreach (var k in new[] { "calories", "protein", "carbs", "fat", "fiber" }) keys.Add(k);
+        return keys.OrderBy(k => k);
+    }
+
+    private async Task TogglePin(string key)
+    {
+        var pinned = State.Active!.PinnedNutrients.ToList();
+        if (pinned.Contains(key)) pinned.Remove(key);
+        else if (pinned.Count < 5) pinned.Add(key);
+        else return;
+        var updated = State.Active with { PinnedNutrients = pinned };
+        await Storage.PutProfileAsync(updated);
+        await State.ReloadProfilesAsync();
+    }
+
+    private async Task CopyAiPrompt()
+    {
+        var prompt = AiPromptTemplate.Render(State.Active!.Id);
+        await JS.InvokeVoidAsync("clipboardInterop.copy", prompt);
+        _promptCopied = true;
+        StateHasChanged();
+        _ = Task.Delay(2000).ContinueWith(_ => InvokeAsync(() => { _promptCopied = false; StateHasChanged(); }));
+    }
+
+    private async Task Switch(string id) => await State.SetActiveAsync(id);
+
+    private async Task AddProfile()
+    {
+        var slug = _newProfileName.Trim().ToLowerInvariant().Replace(' ', '_');
+        if (string.IsNullOrEmpty(slug)) return;
+        if (State.Profiles.Any(p => p.Id == slug)) { _newProfileName = ""; return; }
+        var palette = new[] { "#4ade80", "#fbbf24", "#60a5fa", "#f472b6", "#a78bfa" };
+        var color = palette[State.Profiles.Count % palette.Length];
+        var p = new FoodTracking.Models.Profile(slug, _newProfileName.Trim(), color, new(), new(), DateTime.UtcNow);
+        await Storage.PutProfileAsync(p);
+        await State.ReloadProfilesAsync();
+        _newProfileName = "";
+    }
+}
