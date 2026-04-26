@@ -23,6 +23,7 @@ public class JsonExportService
             {
                 name      = i.Name,
                 amount    = i.Amount,
+                meal      = i.Meal,
                 nutrients = ToWire(i.Nutrients)
             })
         };

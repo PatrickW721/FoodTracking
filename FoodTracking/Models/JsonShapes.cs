@@ -13,7 +13,8 @@ public record IntakeJson(
 public record IntakeItemJson(
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("amount")] string? Amount,
-    [property: JsonPropertyName("nutrients")] Dictionary<string, NutrientValueJson> Nutrients);
+    [property: JsonPropertyName("nutrients")] Dictionary<string, NutrientValueJson> Nutrients,
+    [property: JsonPropertyName("meal")] string? Meal = null);
 
 public record NutrientValueJson(
     [property: JsonPropertyName("value")] double Value,

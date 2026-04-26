@@ -45,13 +45,26 @@
 
         @if (_mode == "day")
         {
-            @foreach (var item in _entry?.Items ?? new())
-            {
-                <EntryRow Item="item" />
-            }
-            @if ((_entry?.Items?.Count ?? 0) == 0)
+            var dayItems = _entry?.Items ?? new();
+            @if (dayItems.Count == 0)
             {
                 <p class="empty">No entries yet for this day.</p>
+            }
+            else
+            {
+                @foreach (var meal in MealOrder)
+                {
+                    var inMeal = dayItems
+                        .Select((it, idx) => (it, idx))
+                        .Where(x => MealKey(x.it.Meal) == meal)
+                        .ToList();
+                    if (inMeal.Count == 0) continue;
+                    <h3 class="meal-header">@MealLabel(meal) <span class="meal-count">@inMeal.Count</span></h3>
+                    @foreach (var (item, idx) in inMeal)
+                    {
+                        <EntryRow Item="item" OnClick="() => OpenEdit(idx)" />
+                    }
+                }
             }
         }
         else
@@ -71,6 +84,7 @@
         }
 
         <PasteJsonModal @ref="_modal" OnSaved="OnPasted" />
+        <EditItemModal @ref="_editModal" OnSaved="OnPasted" />
     }
 </CascadingValue>
 
@@ -80,6 +94,24 @@
     private List<FoodEntry> _weekEntries = new();
     private Dictionary<string, NutrientValue> _totals = new();
     private PasteJsonModal? _modal;
+    private EditItemModal? _editModal;
+
+    private static readonly string[] MealOrder = new[] { "breakfast", "lunch", "dinner", "snack", "other" };
+    private static string MealKey(string? meal) => string.IsNullOrEmpty(meal) ? "other" : meal!.ToLowerInvariant();
+    private static string MealLabel(string key) => key switch
+    {
+        "breakfast" => "Breakfast",
+        "lunch"     => "Lunch",
+        "dinner"    => "Dinner",
+        "snack"     => "Snacks",
+        _           => "Other"
+    };
+
+    private void OpenEdit(int index)
+    {
+        if (_entry is null || State.Active is null) return;
+        _editModal?.Open(State.Active.Id, _entry.Date, index, _entry.Items[index]);
+    }
 
     protected override async Task OnInitializedAsync()
     {

@@ -2,6 +2,7 @@
 @inject ProfileResolver Resolver
 @inject ProfileStateService State
 @inject IStorageService Storage
+@inject ToastService Toast
 
 @if (_open)
 {
@@ -14,6 +15,7 @@
 
             @if (_stage == Stage.Edit)
             {
+                <p class="modal-hint">Accepts <strong>intake</strong>, <strong>targets</strong>, or <strong>tracked-nutrients</strong> JSON.</p>
                 <textarea @bind="_text" @bind:event="oninput" placeholder="Paste JSON from Claude here…"></textarea>
                 @if (!string.IsNullOrEmpty(_error))
                 {
@@ -84,8 +86,9 @@
         if (State.Active is null) { _error = "No active profile."; return; }
         var jsonProfile = _parsed switch
         {
-            ParsedIntake i  => i.Profile,
-            ParsedTargets t => t.Profile,
+            ParsedIntake i              => i.Profile,
+            ParsedTargets t             => t.Profile,
+            ParsedTrackedNutrients tn   => tn.Profile,
             _ => null
         };
 
@@ -139,26 +142,37 @@
 
     private async Task SaveTo(string profileId)
     {
+        var profile = State.Profiles.First(p => p.Id == profileId);
+        string toast;
+
         if (_parsed is ParsedIntake intake)
         {
             var date = intake.Date ?? State.Date;
             await Storage.AppendItemsAsync(profileId, date, intake.Items);
+            var label = date == State.Date ? "today" : date.ToString("MMM d");
+            toast = $"✓ Logged {intake.Items.Count} item{(intake.Items.Count == 1 ? "" : "s")} to {label} ({profile.Name})";
         }
         else if (_parsed is ParsedTargets targets)
         {
-            var profile = State.Profiles.First(p => p.Id == profileId);
             var updated = profile with { Targets = targets.Targets };
             await Storage.PutProfileAsync(updated);
             await State.ReloadProfilesAsync();
+            toast = $"✓ Targets updated ({profile.Name}: {targets.Targets.Count} nutrients)";
         }
         else if (_parsed is ParsedTrackedNutrients tracked)
         {
-            var profile = State.Profiles.First(p => p.Id == profileId);
             var updated = profile with { TrackedNutrients = tracked.Nutrients };
             await Storage.PutProfileAsync(updated);
             await State.ReloadProfilesAsync();
+            toast = $"✓ Tracking {tracked.Nutrients.Count} nutrient{(tracked.Nutrients.Count == 1 ? "" : "s")} ({profile.Name})";
         }
+        else
+        {
+            toast = "✓ Saved";
+        }
+
         Close();
         await OnSaved.InvokeAsync();
+        _ = Toast.Show(toast);
     }
 }

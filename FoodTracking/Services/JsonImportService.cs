@@ -95,7 +95,17 @@ public class JsonImportService
         var nutrients = (dto.Nutrients ?? new()).ToDictionary(
             kv => kv.Key,
             kv => ConvertNutrient(kv.Key, kv.Value));
-        return new FoodItem(dto.Name, dto.Amount ?? "", nutrients);
+        var meal = NormalizeMeal(dto.Meal);
+        return new FoodItem(dto.Name, dto.Amount ?? "", nutrients, meal);
+    }
+
+    public static readonly string[] AllowedMeals = new[] { "breakfast", "lunch", "dinner", "snack" };
+
+    private static string? NormalizeMeal(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        var slug = raw.Trim().ToLowerInvariant();
+        return AllowedMeals.Contains(slug) ? slug : null;
     }
 
     private NutrientValue ConvertNutrient(string key, NutrientValueJson? dto)

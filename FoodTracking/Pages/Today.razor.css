@@ -12,3 +12,5 @@
 .ok { color: #4ade80; font-size: 12px; margin: 0 0 12px; text-align: center; }
 .empty { color: #777; text-align: center; padding: 24px 12px; font-size: 13px; }
 .day-header { font-size: 12px; color: #888; margin: 14px 0 6px; text-transform: uppercase; letter-spacing: 1px; font-weight: 600; }
+.meal-header { font-size: 11px; color: #888; margin: 14px 0 6px; text-transform: uppercase; letter-spacing: 1px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.meal-count { background: #1f1f1f; color: #aaa; padding: 1px 8px; border-radius: 10px; font-size: 10px; font-weight: 600; }

@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
 @inject ProfileStateService State
 @inject NavigationManager Nav
+@inject ToastService Toast
 @implements IDisposable
 
 <div class="app-shell">
@@ -11,6 +12,10 @@
     <main class="app-content">
         @Body
     </main>
+    @if (Toast.Message is not null)
+    {
+        <div class="toast">@Toast.Message</div>
+    }
     <BottomNav />
 </div>
 
@@ -25,6 +30,7 @@
     protected override async Task OnInitializedAsync()
     {
         State.Changed += OnChanged;
+        Toast.Changed += OnChanged;
         Nav.LocationChanged += OnLocationChanged;
         await State.InitializeAsync();
     }
@@ -36,6 +42,7 @@
     public void Dispose()
     {
         State.Changed -= OnChanged;
+        Toast.Changed -= OnChanged;
         Nav.LocationChanged -= OnLocationChanged;
     }
 }

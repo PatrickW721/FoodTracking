@@ -23,6 +23,10 @@ The "date" field is REQUIRED and must be today's actual calendar date in
 YYYY-MM-DD format (not the literal string "YYYY-MM-DD"). Only override it if
 I explicitly say "yesterday", "two days ago", or give a specific date.
 
+Each item should also include a "meal" field set to one of:
+"breakfast", "lunch", "dinner", "snack". Infer it from context (time of day
+I mention, the food itself). If you genuinely cannot tell, use "snack".
+
   {
     "type": "intake",
     "profile": "{profile}",
@@ -31,6 +35,7 @@ I explicitly say "yesterday", "two days ago", or give a specific date.
       {
         "name": "Chicken breast, grilled",
         "amount": "200g",
+        "meal": "lunch",
         "nutrients": {
           "calories":  { "value": 330, "unit": "kcal" },
           "protein":   { "value": 62,  "unit": "g" },

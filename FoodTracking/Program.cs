@@ -13,5 +13,6 @@ builder.Services.AddScoped<ProfileStateService>();
 builder.Services.AddScoped<JsonImportService>();
 builder.Services.AddScoped<JsonExportService>();
 builder.Services.AddScoped<ProfileResolver>();
+builder.Services.AddScoped<ToastService>();
 
 await builder.Build().RunAsync();

@@ -1,4 +1,4 @@
-<div class="entry">
+<div class="entry @(OnClick.HasDelegate ? "clickable" : "")" @onclick="HandleClick">
     <div class="entry-head">
         <span class="entry-name">@Item.Name</span>
         @if (Item.Nutrients.TryGetValue("calories", out var kcal))
@@ -11,6 +11,9 @@
 
 @code {
     [Parameter, EditorRequired] public FoodItem Item { get; set; } = default!;
+    [Parameter] public EventCallback OnClick { get; set; }
+
+    private Task HandleClick() => OnClick.HasDelegate ? OnClick.InvokeAsync() : Task.CompletedTask;
 
     private string Macros
     {
