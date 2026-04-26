@@ -1665,16 +1665,16 @@ git commit -m "feat: add ProfileStateService + register DI"
 ## Task 10: App shell — MainLayout, BottomNav, ProfileSwitcher, routing
 
 **Files:**
-- Replace: `FoodTracking/Shared/MainLayout.razor` (or move to `Layout/`)
+- Replace: `FoodTracking/Layout/MainLayout.razor` (already exists from .NET template)
 - Create: `FoodTracking/Layout/BottomNav.razor` + `.css`
 - Create: `FoodTracking/Components/ProfileSwitcher.razor` + `.css`
 - Modify: `FoodTracking/_Imports.razor`
 - Modify: `FoodTracking/wwwroot/css/app.css`
+- Delete: `FoodTracking/Pages/NotFound.razor` (template artifact; the new App.razor inlines the not-found view)
 
-- [ ] **Step 1: Move MainLayout into a `Layout` folder, rewrite it**
+- [ ] **Step 1: Rewrite MainLayout (already in `Layout/` folder)**
 
-Delete `FoodTracking/Shared/MainLayout.razor` and the `Shared/` folder if empty.
-Create `FoodTracking/Layout/MainLayout.razor`:
+Replace `FoodTracking/Layout/MainLayout.razor` contents:
 ```razor
 @inherits LayoutComponentBase
 @inject ProfileStateService State
