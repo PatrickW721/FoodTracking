@@ -1,0 +1,39 @@
+@inject ProfileStateService State
+@implements IDisposable
+
+@if (State.Active is not null)
+{
+    <div class="switcher" @onclick="Toggle">
+        <div class="dot" style="background:@State.Active.Color">@Initial(State.Active.Name)</div>
+        <span class="name">@State.Active.Name</span>
+        <span class="chev">▾</span>
+    </div>
+    @if (_open)
+    {
+        <div class="dropdown">
+            @foreach (var p in State.Profiles)
+            {
+                <div class="row @(p.Id == State.Active.Id ? "active" : "")" @onclick="() => Pick(p.Id)">
+                    <div class="dot" style="background:@p.Color">@Initial(p.Name)</div>
+                    <span>@p.Name</span>
+                </div>
+            }
+        </div>
+    }
+}
+
+@code {
+    private bool _open;
+
+    protected override void OnInitialized() => State.Changed += Refresh;
+    public void Dispose() => State.Changed -= Refresh;
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    private void Toggle() => _open = !_open;
+    private async Task Pick(string id)
+    {
+        _open = false;
+        await State.SetActiveAsync(id);
+    }
+    private static string Initial(string name) => string.IsNullOrEmpty(name) ? "?" : name[..1].ToUpperInvariant();
+}

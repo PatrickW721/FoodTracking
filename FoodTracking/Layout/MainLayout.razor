@@ -1,6 +1,27 @@
-﻿@inherits LayoutComponentBase
-<main>
-    <article class="content px-4">
+@inherits LayoutComponentBase
+@inject ProfileStateService State
+@implements IDisposable
+
+<div class="app-shell">
+    <header class="app-header">
+        <h1 class="app-title">@Title</h1>
+        <ProfileSwitcher />
+    </header>
+    <main class="app-content">
         @Body
-    </article>
-</main>
+    </main>
+    <BottomNav />
+</div>
+
+@code {
+    [CascadingParameter] private string? Title { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.Changed += OnChanged;
+        await State.InitializeAsync();
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => State.Changed -= OnChanged;
+}
