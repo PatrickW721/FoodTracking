@@ -138,7 +138,7 @@
         var active = State.Active!;
         var slug = Slug.From(active.Name);
         if (string.IsNullOrEmpty(slug)) slug = active.Id;
-        var prompt = AiPromptTemplate.Render(slug, active.Targets.Keys);
+        var prompt = AiPromptTemplate.RenderForTargets(slug);
         var ok = await JS.InvokeAsync<bool>("clipboardInterop.copy", prompt);
         _copyMessage = ok ? "AI prompt copied — paste into Claude." : "Couldn't copy automatically. Tap and hold here to copy manually.";
         StateHasChanged();
