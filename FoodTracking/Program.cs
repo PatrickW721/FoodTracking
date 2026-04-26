@@ -9,5 +9,9 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 
 builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 builder.Services.AddScoped<IStorageService, IndexedDbStorageService>();
+builder.Services.AddScoped<ProfileStateService>();
+builder.Services.AddScoped<JsonImportService>();
+builder.Services.AddScoped<JsonExportService>();
+builder.Services.AddScoped<ProfileResolver>();
 
 await builder.Build().RunAsync();
