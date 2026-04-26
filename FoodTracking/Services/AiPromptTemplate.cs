@@ -19,10 +19,14 @@ protein/carbs/fat/fiber/sugar=g; vitamin_a/vitamin_d/vitamin_b12/folate=mcg;
 vitamin_c/vitamin_e/vitamin_b6/niacin=mg;
 iron/calcium/magnesium/sodium/potassium/zinc=mg.
 
+The "date" field is REQUIRED and must be today's actual calendar date in
+YYYY-MM-DD format (not the literal string "YYYY-MM-DD"). Only override it if
+I explicitly say "yesterday", "two days ago", or give a specific date.
+
   {
     "type": "intake",
     "profile": "{profile}",
-    "date": "YYYY-MM-DD",
+    "date": "2026-04-26",
     "items": [
       {
         "name": "Chicken breast, grilled",
