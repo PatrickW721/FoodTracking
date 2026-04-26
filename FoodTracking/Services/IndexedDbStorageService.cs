@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using FoodTracking.Models;
@@ -16,8 +17,8 @@ public class IndexedDbStorageService(IJSRuntime js) : IStorageService
     // -- profiles --
     public async Task<List<Profile>> GetAllProfilesAsync()
     {
-        var json = await js.InvokeAsync<string>("foodDb.getAllJson", "profiles");
-        return JsonSerializer.Deserialize<List<Profile>>(json, Json) ?? new();
+        var json = await js.InvokeAsync<string?>("foodDb.getAllJson", "profiles");
+        return json is null ? new() : JsonSerializer.Deserialize<List<Profile>>(json, Json) ?? new();
     }
 
     public async Task<Profile?> GetProfileAsync(string id)
@@ -42,7 +43,8 @@ public class IndexedDbStorageService(IJSRuntime js) : IStorageService
 
     public async Task<List<FoodEntry>> GetEntriesInRangeAsync(string profileId, DateOnly from, DateOnly to)
     {
-        var json = await js.InvokeAsync<string>("foodDb.getAllJson", "entries");
+        var json = await js.InvokeAsync<string?>("foodDb.getAllJson", "entries");
+        if (json is null) return new();
         var all = JsonSerializer.Deserialize<List<FoodEntry>>(json, Json) ?? new();
         return all.Where(e => e.ProfileId == profileId && e.Date >= from && e.Date <= to)
                   .OrderBy(e => e.Date)
@@ -80,7 +82,7 @@ public class IndexedDbStorageService(IJSRuntime js) : IStorageService
     private class DateOnlyJsonConverter : JsonConverter<DateOnly>
     {
         public override DateOnly Read(ref Utf8JsonReader r, Type _, JsonSerializerOptions __) =>
-            DateOnly.Parse(r.GetString()!);
+            DateOnly.ParseExact(r.GetString()!, "yyyy-MM-dd", CultureInfo.InvariantCulture);
         public override void Write(Utf8JsonWriter w, DateOnly v, JsonSerializerOptions _) =>
             w.WriteStringValue(v.ToString("yyyy-MM-dd"));
     }
