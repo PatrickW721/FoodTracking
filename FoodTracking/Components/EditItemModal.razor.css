@@ -13,7 +13,11 @@
 .meal-btn { padding: 10px; border-radius: 10px; background: #1a1a1a; color: #888; border: 1px solid #2a2a2a; font-size: 13px; cursor: pointer; font-weight: 600; }
 .meal-btn.on { background: #4ade80; color: #0a0a0a; border-color: #4ade80; }
 
-.nutri-summary { display: flex; align-items: baseline; margin: 14px 0 4px; }
+.nutri-textarea { width: 100%; min-height: 200px; background: #111; border: 1px solid #333; border-radius: 10px; color: #eee; padding: 10px; font-family: ui-monospace, Menlo, monospace; font-size: 12px; box-sizing: border-box; resize: vertical; }
+.nutri-textarea:focus { outline: none; border-color: #4ade80; }
+.error { color: #f87171; font-size: 12px; margin: 6px 0 0; }
+.hint-line { color: #777; font-size: 11px; margin: 6px 0 0; }
+.hint-line code { background: #2a2a2a; padding: 1px 4px; border-radius: 4px; font-family: ui-monospace, Menlo, monospace; }
 
 .actions { display: flex; gap: 8px; margin-top: 16px; }
 .actions button { padding: 11px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; border: 0; flex: 1; }
