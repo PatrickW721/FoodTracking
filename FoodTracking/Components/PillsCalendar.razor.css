@@ -1,6 +1,6 @@
-.pills-cal { margin-bottom: 14px; }
+.pills-cal { margin-bottom: 14px; min-width: 0; }
 .month-label { font-size: 10px; color: #888; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
-.pills-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.pills-strip { display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; padding: 0 0 4px 0; scrollbar-width: none; max-width: 100%; -webkit-overflow-scrolling: touch; }
 .pills-strip::-webkit-scrollbar { display: none; }
 .pill { flex: 0 0 auto; width: 42px; height: 56px; border-radius: 22px; background: #222; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; cursor: pointer; }
 .pill .dow { font-size: 9px; color: #888; text-transform: uppercase; }

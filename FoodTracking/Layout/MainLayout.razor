@@ -1,5 +1,6 @@
 @inherits LayoutComponentBase
 @inject ProfileStateService State
+@inject NavigationManager Nav
 @implements IDisposable
 
 <div class="app-shell">
@@ -14,14 +15,27 @@
 </div>
 
 @code {
-    [CascadingParameter] private string? Title { get; set; }
+    private string Title => Nav.ToBaseRelativePath(Nav.Uri).TrimEnd('/').ToLowerInvariant() switch
+    {
+        "analytics" => "Analytics",
+        "profile"   => "Profile",
+        _ => "Today"
+    };
 
     protected override async Task OnInitializedAsync()
     {
         State.Changed += OnChanged;
+        Nav.LocationChanged += OnLocationChanged;
         await State.InitializeAsync();
     }
 
     private void OnChanged() => InvokeAsync(StateHasChanged);
-    public void Dispose() => State.Changed -= OnChanged;
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) =>
+        InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        State.Changed -= OnChanged;
+        Nav.LocationChanged -= OnLocationChanged;
+    }
 }

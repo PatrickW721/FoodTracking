@@ -1,6 +1,8 @@
+@inject IJSRuntime JS
+
 <div class="pills-cal">
     <div class="month-label">@CurrentMonthLabel</div>
-    <div class="pills-strip">
+    <div class="pills-strip" @ref="_strip">
         @foreach (var d in Days)
         {
             <div class="pill @(d == Selected ? "active" : "")"
@@ -21,11 +23,23 @@
     [Parameter] public EventCallback<DateOnly> SelectedChanged { get; set; }
     [Parameter] public Func<DateOnly, bool>? IsTargetMet { get; set; }
 
+    private ElementReference _strip;
+    private DateOnly _lastScrolled;
+
     // Render 14 days centered on Selected (7 before, 6 after).
     private IEnumerable<DateOnly> Days =>
         Enumerable.Range(-7, 14).Select(i => Selected.AddDays(i));
 
     private string CurrentMonthLabel => Selected.ToString("MMM yyyy");
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender || Selected != _lastScrolled)
+        {
+            _lastScrolled = Selected;
+            await JS.InvokeVoidAsync("foodTrackingUI.scrollPillIntoView", _strip);
+        }
+    }
 
     private static string DowLabel(DateOnly d) => d.DayOfWeek switch
     {
