@@ -42,13 +42,6 @@ public class AiPromptTemplateTests
     }
 
     [Fact]
-    public void Includes_tracked_nutrients_shape_example()
-    {
-        var prompt = AiPromptTemplate.Render("patrick");
-        Assert.Contains("\"type\": \"tracked-nutrients\"", prompt);
-    }
-
-    [Fact]
     public void With_no_tracked_list_says_user_has_not_picked()
     {
         var prompt = AiPromptTemplate.Render("patrick");

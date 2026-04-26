@@ -82,9 +82,9 @@
         _nutrientValues = new Dictionary<string, double?>(StringComparer.OrdinalIgnoreCase);
         _unitOverrides = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        // Order: tracked-list keys first, then any item-only nutrients at the end.
-        var tracked = State.Active?.TrackedNutrients ?? new List<string>();
-        var keys = new List<string>(tracked);
+        // Order: profile target keys first, then any item-only nutrients at the end.
+        var trackedFromTargets = State.Active?.Targets.Keys ?? Enumerable.Empty<string>();
+        var keys = new List<string>(trackedFromTargets);
         foreach (var k in item.Nutrients.Keys)
             if (!keys.Contains(k, StringComparer.OrdinalIgnoreCase))
                 keys.Add(k);

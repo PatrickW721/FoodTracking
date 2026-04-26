@@ -48,7 +48,9 @@ I mention, the food itself). If you genuinely cannot tell, use "snack".
   }
 
 WHEN I DESCRIBE MYSELF AND ASK FOR DAILY TARGETS, output a "targets" JSON with
-reasonable daily values covering my tracked nutrients.
+reasonable daily values covering my tracked nutrients. The set of keys you
+emit here defines what I track from then on — pick a sensible set for my
+goals if I don't already have a list.
 
   {
     "type": "targets",
@@ -57,17 +59,6 @@ reasonable daily values covering my tracked nutrients.
       "calories": { "value": 2200, "unit": "kcal" },
       "protein":  { "value": 150,  "unit": "g" }
     }
-  }
-
-WHEN I ASK WHICH NUTRIENTS I SHOULD TRACK (or want to update my tracked list),
-output a "tracked-nutrients" JSON. The list should be snake_case slugs only — no
-values, no units. Recommend the right set for my goals.
-
-  {
-    "type": "tracked-nutrients",
-    "profile": "{profile}",
-    "nutrients": ["calories", "protein", "carbs", "fat", "fiber",
-                  "vitamin_d", "iron", "calcium", "sodium"]
   }
 
 WHEN I PASTE A "day-summary" OR "week-summary" JSON AND ASK FOR ANALYSIS,

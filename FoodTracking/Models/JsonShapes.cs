@@ -24,8 +24,3 @@ public record TargetsJson(
     [property: JsonPropertyName("type")] string Type,
     [property: JsonPropertyName("profile")] string? Profile,
     [property: JsonPropertyName("targets")] Dictionary<string, NutrientValueJson> Targets);
-
-public record TrackedNutrientsJson(
-    [property: JsonPropertyName("type")] string Type,
-    [property: JsonPropertyName("profile")] string? Profile,
-    [property: JsonPropertyName("nutrients")] List<string> Nutrients);

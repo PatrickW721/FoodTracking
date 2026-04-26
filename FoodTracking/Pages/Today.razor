@@ -167,7 +167,7 @@
         if (State.Active is null) return;
         var slug = Slug.From(State.Active.Name);
         if (string.IsNullOrEmpty(slug)) slug = State.Active.Id;
-        var prompt = AiPromptTemplate.Render(slug, State.Active.TrackedNutrients);
+        var prompt = AiPromptTemplate.Render(slug, State.Active.Targets.Keys);
         var ok = await JS.InvokeAsync<bool>("clipboardInterop.copy", prompt);
         await FlashCopied(ok
             ? "AI prompt copied — paste into Claude"

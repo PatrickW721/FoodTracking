@@ -15,7 +15,7 @@
 
             @if (_stage == Stage.Edit)
             {
-                <p class="modal-hint">Accepts <strong>intake</strong>, <strong>targets</strong>, or <strong>tracked-nutrients</strong> JSON.</p>
+                <p class="modal-hint">Accepts <strong>intake</strong> or <strong>targets</strong> JSON.</p>
                 <textarea @bind="_text" @bind:event="oninput" placeholder="Paste JSON from Claude here…"></textarea>
                 @if (!string.IsNullOrEmpty(_error))
                 {
@@ -86,9 +86,8 @@
         if (State.Active is null) { _error = "No active profile."; return; }
         var jsonProfile = _parsed switch
         {
-            ParsedIntake i              => i.Profile,
-            ParsedTargets t             => t.Profile,
-            ParsedTrackedNutrients tn   => tn.Profile,
+            ParsedIntake i  => i.Profile,
+            ParsedTargets t => t.Profile,
             _ => null
         };
 
@@ -158,13 +157,6 @@
             await Storage.PutProfileAsync(updated);
             await State.ReloadProfilesAsync();
             toast = $"✓ Targets updated ({profile.Name}: {targets.Targets.Count} nutrients)";
-        }
-        else if (_parsed is ParsedTrackedNutrients tracked)
-        {
-            var updated = profile with { TrackedNutrients = tracked.Nutrients };
-            await Storage.PutProfileAsync(updated);
-            await State.ReloadProfilesAsync();
-            toast = $"✓ Tracking {tracked.Nutrients.Count} nutrient{(tracked.Nutrients.Count == 1 ? "" : "s")} ({profile.Name})";
         }
         else
         {

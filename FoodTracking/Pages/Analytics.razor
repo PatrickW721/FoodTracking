@@ -92,11 +92,9 @@
     private IEnumerable<string> AllKeys()
     {
         var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        // Prefer the user's tracked-nutrients list; fall back to defaults if not configured.
-        var tracked = State.Active!.TrackedNutrients;
-        if (tracked is { Count: > 0 })
-            foreach (var k in tracked) keys.Add(k);
-        else
+        // Targets define what's tracked. Fall back to defaults so an empty profile
+        // still shows something meaningful.
+        if (State.Active!.Targets.Count == 0)
             foreach (var k in DefaultDisplayKeys) keys.Add(k);
         foreach (var k in State.Active!.Targets.Keys) keys.Add(k);
         foreach (var k in _totals.Keys) keys.Add(k);

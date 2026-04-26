@@ -98,40 +98,4 @@ public class JsonImportServiceTests
         """;
         Assert.Throws<JsonImportException>(() => _svc.Parse(json));
     }
-
-    [Fact]
-    public void Parses_valid_tracked_nutrients()
-    {
-        var json = """
-        {
-          "type": "tracked-nutrients",
-          "profile": "patrick",
-          "nutrients": ["calories", "protein", "iron", "vitamin_d"]
-        }
-        """;
-        var result = _svc.Parse(json);
-        var tracked = Assert.IsType<ParsedTrackedNutrients>(result);
-        Assert.Equal("patrick", tracked.Profile);
-        Assert.Equal(new[] { "calories", "protein", "iron", "vitamin_d" }, tracked.Nutrients);
-    }
-
-    [Fact]
-    public void Tracked_nutrients_normalizes_case_and_dedupes()
-    {
-        var json = """
-        {
-          "type": "tracked-nutrients",
-          "nutrients": ["Calories", "PROTEIN", "calories", "  iron  "]
-        }
-        """;
-        var tracked = (ParsedTrackedNutrients)_svc.Parse(json);
-        Assert.Equal(new[] { "calories", "protein", "iron" }, tracked.Nutrients);
-    }
-
-    [Fact]
-    public void Tracked_nutrients_missing_array_throws()
-    {
-        var json = """{"type":"tracked-nutrients","profile":"x"}""";
-        Assert.Throws<JsonImportException>(() => _svc.Parse(json));
-    }
 }
